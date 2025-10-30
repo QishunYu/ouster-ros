@@ -7,12 +7,24 @@ include(DefaultBuildType)
 project(ouster_ros)
 
 # ==== Requirements ====
+# plusai cmake module path
+set(PLUSAI_CMAKE_MODULE_PATH "/opt/plusai/var/cmake/Modules" CACHE PATH "")
+# cmake module path
+list(APPEND CMAKE_MODULE_PATH ${PLUSAI_CMAKE_MODULE_PATH})
+message(STATUS "CMAKE_MODULE_PATH: ${CMAKE_MODULE_PATH}")
+# include plusai_util.cmake
+include(${PLUSAI_CMAKE_MODULE_PATH}/plusai_util.cmake RESULT_VARIABLE PLUSAI_UTIL_CMAKE)
+if ("${PLUSAI_UTIL_CMAKE}" STREQUAL "NOTFOUND")
+    message(FATAL_ERROR "Unable to load plusai util cmake")
+endif()
+
 find_package(Eigen3 REQUIRED)
 find_package(PCL REQUIRED COMPONENTS common)
 find_package(tf2_eigen REQUIRED)
 find_package(CURL REQUIRED)
 find_package(Boost REQUIRED)
 find_package(OpenCV REQUIRED)
+find_package(JsonCpp REQUIRED)
 
 find_package(
   catkin REQUIRED
@@ -25,6 +37,29 @@ find_package(
              tf2
              tf2_ros
              nodelet)
+
+# need the following so that find_package can locate PlusaiCommon and other
+# auto-generated cmake files
+list(APPEND CMAKE_PREFIX_PATH "/opt/plusai")
+# common
+find_package(PlusaiCommon REQUIRED)
+include_directories(${PlusaiCommon_INCLUDE_DIRS})
+link_directories(${PlusaiCommon_LIBRARY_DIRS})
+message(STATUS "PLUSAI_COMMON_LIBRARIES: ${PlusaiCommon_LIBRARIES}")
+
+# GFlags
+find_package(Gflags REQUIRED)
+message(STATUS "GFLAGS_LIBRARIES: ${GFLAGS_LIBRARIES}")
+
+# GLog
+find_package(Glog REQUIRED)
+include_directories(${GLOG_INCLUDE_DIRS})
+message(STATUS "GLOG_LIBRARIES: ${GLOG_LIBRARIES}")
+
+# Protobuf (doesn't seem to be explicitly needed, but symbols seem to be required by plusaicommon
+find_package(Protobuf REQUIRED)
+include_directories(${PROTOBUF_INCLUDE_DIRS})
+message(STATUS "PROTOBUF_LIBRARIES: ${PROTOBUF_LIBRARIES}")
 
 # ==== Options ====
 add_compile_options(-std=c++17)
@@ -81,14 +116,6 @@ include_directories(
 # use only MPL-licensed parts of eigen
 add_definitions(-DEIGEN_MPL2_ONLY)
 
-set(NODELET_SRC
-  src/os_sensor_nodelet_base.cpp
-  src/os_sensor_nodelet.cpp
-  src/os_replay_nodelet.cpp
-  src/os_cloud_nodelet.cpp
-  src/os_image_nodelet.cpp
-  src/os_driver_nodelet.cpp
-)
 
 set(OUSTER_TARGET_LINKS ouster_client)
 
@@ -99,7 +126,7 @@ endif()
 
 add_library(ouster_ros src/os_ros.cpp)
 target_link_libraries(ouster_ros
-  PUBLIC ${catkin_LIBRARIES} ouster_build pcl_common
+  PUBLIC ${PlusaiCommon_LIBRARIES} ${JsonCpp_LIBRARIES} ${catkin_LIBRARIES} ouster_build pcl_common
   PRIVATE ${OUSTER_TARGET_LINKS}
 )
 
